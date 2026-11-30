@@ -97,6 +97,15 @@ end
 function Frame:CreateFontString() return setmetatable({ attrs={}, scripts={}, refs={} }, Frame) end
 function Frame:CreateTexture() return setmetatable({ attrs={}, scripts={}, refs={} }, Frame) end
 function Frame:SetColorTexture(...) self.color = {...} end
+function Frame:SetFontString(fontString) self.fontString = fontString end
+function Frame:GetFontString() return self.fontString end
+function Frame:SetPoint(...) self.point = {...} end
+function Frame:SetSize(width, height) self.width, self.height = width, height end
+function Frame:GetWidth() return self.width or 0 end
+function Frame:GetHeight() return self.height or 0 end
+function Frame:GetCenter() return self.centerX, self.centerY end
+function Frame:SetScale(scale) self.scale = scale end
+function Frame:GetScale() return self.scale or 1 end
 function Frame:SetChecked(value) self.checked = value end
 function Frame:GetChecked() return self.checked end
 function Frame:SetText(value) self.text = value end
@@ -116,10 +125,11 @@ function Frame:SetScrollChild(child) self.scrollChild = child end
 function Frame:SetVerticalScroll(value) self.scrollOffset = value end
 function Frame:GetStringHeight() return 28 end
 function Frame:Show() self.shown = true; if self.scripts.OnShow then self.scripts.OnShow(self) end end
-for _, method in ipairs({"RegisterForClicks", "RegisterForDrag", "RegisterEvent", "SetPoint", "SetSize",
+for _, method in ipairs({"RegisterForClicks", "RegisterForDrag", "RegisterEvent",
   "SetWidth", "SetHeight", "SetJustifyH", "SetBackdrop", "SetMultiLine", "SetFontObject", "SetMaxLetters", "SetFocus", "HighlightText", "SetPropagateKeyboardInput", "ClearAllPoints",
   "SetFrameStrata", "SetAutoFocus", "ClearFocus", "SetAllPoints", "SetTexture",
-  "SetClampedToScreen", "SetMovable", "EnableMouse", "StartMoving", "StopMovingOrSizing"}) do Frame[method] = function() end end
+  "SetClampedToScreen", "SetMovable", "EnableMouse", "StartMoving", "StopMovingOrSizing",
+  "SetTextColor", "SetWordWrap", "SetTexCoord"}) do Frame[method] = function() end end
 function CreateFrame(kind, name, parent, template)
   local f = setmetatable({name=name, parent=parent, attrs={}, refs={}, scripts={}, shown=true}, Frame)
   if name then _G[name] = f end
@@ -128,6 +138,7 @@ function CreateFrame(kind, name, parent, template)
   return f
 end
 UIParent = CreateFrame("Frame", "UIParent")
+UIParent:SetSize(1600, 900)
 UISpecialFrames = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, value) messages[#messages + 1] = value end }
 SlashCmdList = {}
@@ -179,12 +190,17 @@ if PRELOAD_SOURCE then
 else
   MAX_ACCOUNT_MACROS = 120
 end
+local settingsMenuRadios
 MenuUtil = {
   CreateContextMenu = function(owner, build)
     macroMenuButtons, macroMenuTitle = {}, nil
+    settingsMenuRadios = {}
     build(owner, {
       SetScrollMode = function() end,
       CreateTitle = function(_, title) macroMenuTitle = title end,
+      CreateRadio = function(_, label, selected, select)
+        settingsMenuRadios[#settingsMenuRadios + 1] = {label=label, selected=selected, select=select}
+      end,
       CreateButton = function(_, label, selectMacro, name)
         assert(label == name)
         macroMenuButtons[#macroMenuButtons + 1] = function() selectMacro(name) end
@@ -257,6 +273,10 @@ if FOREVER_ONLY then
   event("ADDON_LOADED", "PetAssist")
   event("PLAYER_ENTERING_WORLD")
   flush()
+  local function ChooseSetting(selector, index)
+    selector.scripts.OnClick(selector)
+    settingsMenuRadios[index].select()
+  end
   check("Forever compat loads and detects forever client", function()
     assert(PetAssistCompat and PetAssistCompat.isForever)
     assert(PetAssistCompat.DetectForever())
@@ -273,7 +293,7 @@ if FOREVER_ONLY then
     assert(settingsCanvas == PetAssistSettingsLauncher)
     window:Hide()
     command("config")
-    assert(window:IsShown() and window.windowStatus:GetText() ~= "")
+    assert(window:IsShown() and window.activeTab == "general")
     window.selectTab("rules")
     window:Hide()
     Settings.OpenToCategory(1)
@@ -301,6 +321,54 @@ if FOREVER_ONLY then
     assert(window.windowStatus:GetText() ~= "Changes are waiting for combat to end.")
     command("keeptarget off")
   end)
+  check("Forever compact settings synchronize menus, switches and Recall", function()
+    local f = PetAssistOptionsPanel
+    assert(not f.modeSelector:GetParent():GetParent():GetParent().scrollChild)
+    f.modeSelector.scripts.OnClick(f.modeSelector)
+    assert(#settingsMenuRadios == 3 and settingsMenuRadios[1].selected())
+    settingsMenuRadios[2].select()
+    assert(PetAssistDB.mode == "all" and f.modeSelector:GetText() == settingsMenuRadios[2].label)
+    f.softCcCheck:SetChecked(false)
+    f.softCcCheck.scripts.OnClick(f.softCcCheck)
+    assert(not PetAssistDB.softCC)
+    command("softcc on")
+    assert(f.softCcCheck:GetChecked())
+    command("mode harm")
+    command("recall SHIFT-F")
+    assert(f.bindButton:GetText() == "SHIFT-F")
+    f.bindButton.scripts.OnClick(f.bindButton)
+    f.recallCapture.scripts.OnKeyDown(f.recallCapture, "ESCAPE")
+    assert(f.bindButton:GetText() == "SHIFT-F" and not f.recallCapture.keyboard)
+    command("recall clear")
+    assert(f.bindButton:GetText() == "Set key…")
+  end)
+  check("Forever stores and resets the options position and scale", function()
+    local f = PetAssistOptionsPanel
+    f.selectTab("advanced")
+    f.centerX, f.centerY = 700, 420
+    for _, frame in ipairs(frames) do
+      if frame:GetParent() == f and frame.scripts.OnDragStop then frame.scripts.OnDragStop(frame); break end
+    end
+    local window = PetAssistDB.optionsWindow
+    assert(window.x == 700 / 1600 and window.y == 420 / 900)
+    ChooseSetting(f.scaleSelector, 4)
+    assert(window.scale == 1.1 and f:GetScale() == 1.1)
+    assert(f.point[3] == "BOTTOMLEFT" and f.point[4] == 700 / 1.1)
+    for _, frame in ipairs(frames) do
+      if frame:GetParent() == f.scaleSelector:GetParent() and frame:GetText() == "Reset" then
+        frame.scripts.OnClick(frame)
+        break
+      end
+    end
+    assert(not PetAssistDB.optionsWindow.x and f:GetScale() == 1 and #f.point == 1)
+    UIParent:SetSize(900, 460)
+    f.scripts.OnEvent(f, "DISPLAY_SIZE_CHANGED")
+    assert(f:GetHeight() * f:GetScale() <= 460)
+    UIParent:SetSize(1600, 900)
+    f.scripts.OnEvent(f, "DISPLAY_SIZE_CHANGED")
+    assert(f:GetScale() == 1)
+    f.selectTab("general")
+  end)
   if FORCE_SNIPPET_FAIL then
     check("snippet failure keeps Recall path and disables wraps", function()
       assert(not bindings["1"])
@@ -326,7 +394,7 @@ if FOREVER_ONLY then
       macroMenuButtons[2]()
       assert(f.ruleName:GetText() == "Character Macro")
       assert(not GetCursorInfo() and not PetAssistDB.rules["character macro"])
-      f.ruleChoices.buttons.attack.scripts.OnClick()
+      ChooseSetting(f.ruleSelector, 1)
       f.ruleApply.scripts.OnClick()
       assert(PetAssistDB.rules["character macro"] == "attack")
       assert(actions[1][1] == "spell" and actions[2][1] == "spell")
@@ -351,7 +419,8 @@ if FOREVER_ONLY then
       f.ruleDrop.scripts.OnReceiveDrag(f.ruleDrop)
       assert(f.ruleName:GetText() == "Forever Macro" and not PetAssistDB.rules["forever macro"])
       assert(cursorKind == "macro" and cursorID == 20)
-      f.ruleChoices.buttons.attack.scripts.OnClick(); f.ruleApply.scripts.OnClick()
+      ChooseSetting(f.ruleSelector, 1)
+      f.ruleApply.scripts.OnClick()
       click("1")
       assert(petCommands[1]:find("/petattack", 1, true) and #executed == 1 and executed[1] == 1)
       assert(macros[20][2] == body)
@@ -382,7 +451,7 @@ if FOREVER_ONLY then
     check("Forever aggressive stance is selectable and restored on eligible actions", function()
       command("stance aggressive")
       assert(PetAssistDB.stance == "aggressive" and PetAssistDB.restoreStance)
-      assert(PetAssistOptionsPanel.stanceChoices.buttons.aggressive:GetChecked())
+      assert(PetAssistOptionsPanel.stanceSelector:GetText() == "Aggressive")
       click("2")
       assert(petCommands[1]:find("/petaggressive [pet,@target,harm,nodead]", 1, true))
       assert(petCommands[1]:find("/petattack", 1, true) and #executed == 1)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.0
+
+- **Redesigned settings for WoW Forever.** Enable PetAssist, choose when to attack, assign Recall, and adjust crowd-control and target behavior on one screen.
+- **Simpler controls.** Use switches for on/off settings, dropdowns for attack modes, stances, and rule actions, and `?` tooltips for details.
+- **Saved window position and scale.** Adjust the scale or reset the window in **Advanced → Window**.
+
+Automated checks passed for Forever and Classic Era. The new interface still needs an in-game check on Forever.
+
 ## 1.11.0
 
 - **Settings redesign for WoW Forever.** The settings now open in a separate, movable window with sidebar navigation, quick access to the Recall key, and a status line for pending changes.

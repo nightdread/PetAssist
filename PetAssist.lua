@@ -509,6 +509,17 @@ local UI_TRANSLATIONS = {
     UI_ENABLED = "Enable PetAssist", UI_SUBTITLE = "Commands are sent on input, even if the cast fails.",
     UI_GENERAL = "General", UI_ADVANCED = "Advanced", UI_RULES = "Rules", UI_DIAGNOSTICS = "Diagnostics",
     UI_OPEN_SETTINGS = "Open PetAssist",
+    UI_ATTACK_WHEN = "When to attack", UI_HARM_SHORT = "Offensive abilities",
+    UI_ALL_SHORT = "All supported actions", UI_CUSTOM_SHORT = "Use exceptions",
+    UI_ATTACK_WHEN_HINT = "Offensive mode skips buffs and items. Manage exceptions in Rules. Pet commands are sent when you press an action, even if the cast fails.",
+    UI_SOFTCC_SHORT = "Recall on crowd control", UI_KEEP_TARGET_SHORT = "Keep the pet’s target",
+    UI_BIND_SHORT = "Set key…", UI_CLEAR_SHORT = "Clear",
+    UI_SWITCH_ON = "On", UI_SWITCH_OFF = "Off",
+    UI_RESTORE_SHORT = "Restore stance on attack", UI_STANCE_SHORT = "Preferred stance",
+    UI_MACROS_SHORT = "Macros without a rule", UI_TICKER_SHORT = "Pet action messages",
+    UI_RULE_ACTION = "Action", UI_RULE_REMOVE = "Remove rule",
+    UI_WINDOW = "Window", UI_WINDOW_SCALE = "Window scale", UI_WINDOW_RESET = "Reset",
+    UI_WINDOW_RESET_HINT = "Restore the default window position and scale.",
     UI_MODE = "When should your pet attack? Choose one.", UI_HARM = "Offensive abilities (recommended)",
     UI_HARM_HINT = "Attack with damage spells and curses; leave buffs and utility abilities alone.",
     UI_ALL = "All supported abilities and items", UI_ALL_HINT = "Also attack when using buffs, stones and other utility actions.",
@@ -572,6 +583,17 @@ local UI_TRANSLATIONS = {
     UI_ENABLED = "Включить PetAssist", UI_SUBTITLE = "Команда при нажатии, даже если способность не сработала.",
     UI_GENERAL = "Основные", UI_ADVANCED = "Дополнительно", UI_RULES = "Правила", UI_DIAGNOSTICS = "Диагностика",
     UI_OPEN_SETTINGS = "Открыть PetAssist",
+    UI_ATTACK_WHEN = "Когда атаковать", UI_HARM_SHORT = "Атакующие способности",
+    UI_ALL_SHORT = "Все поддерживаемые действия", UI_CUSTOM_SHORT = "С учётом исключений",
+    UI_ATTACK_WHEN_HINT = "В режиме атакующих способностей питомец не реагирует на усиления и предметы. Исключения задаются в «Правилах». Команда отправляется при нажатии, даже если способность не сработала.",
+    UI_SOFTCC_SHORT = "Отзывать при контроле", UI_KEEP_TARGET_SHORT = "Сохранять цель питомца",
+    UI_BIND_SHORT = "Назначить…", UI_CLEAR_SHORT = "Сбросить",
+    UI_SWITCH_ON = "Вкл.", UI_SWITCH_OFF = "Выкл.",
+    UI_RESTORE_SHORT = "Восстанавливать стойку при атаке", UI_STANCE_SHORT = "Предпочтительная стойка",
+    UI_MACROS_SHORT = "Макросы без правила", UI_TICKER_SHORT = "Сообщения о действиях питомца",
+    UI_RULE_ACTION = "Действие", UI_RULE_REMOVE = "Удалить правило",
+    UI_WINDOW = "Окно", UI_WINDOW_SCALE = "Масштаб окна", UI_WINDOW_RESET = "Сбросить",
+    UI_WINDOW_RESET_HINT = "Вернуть исходное положение и масштаб окна.",
     UI_MODE = "Когда питомец должен атаковать? Выберите один вариант.", UI_HARM = "Атакующие способности (рекомендуется)",
     UI_HARM_HINT = "Атаковать при заклинаниях урона и проклятиях; не реагировать на усиления и служебные способности.",
     UI_ALL = "Все поддерживаемые способности и предметы", UI_ALL_HINT = "Атаковать также при усилениях, использовании камней и других служебных действиях.",
@@ -1639,7 +1661,9 @@ RefreshOptionsUI = function()
   f.softCcCheck:SetChecked(db.softCC ~= false)
   f.restoreStanceCheck:SetChecked(db.restoreStance ~= false)
   f.keepTargetCheck:SetChecked(db.keepTarget == true)
-  f.targetSummary:SetText(db.keepTarget and L.UI_TARGET_KEPT or L.UI_TARGET_SWITCHES)
+  if f.targetSummary then
+    f.targetSummary:SetText(db.keepTarget and L.UI_TARGET_KEPT or L.UI_TARGET_SWITCHES)
+  end
   if f.generalStatus then
     f.generalStatus:SetText(pendingRefresh and L.UI_STATUS_PENDING or L.UI_AUTOSAVE)
   end
@@ -1660,7 +1684,8 @@ RefreshOptionsUI = function()
       end
     end
   end
-  f.recallText:SetText(string.format(L.UI_BINDING, db.recallKey or L.RECALL_UNBOUND))
+  if f.refreshRecall then f.refreshRecall() end
+  for _, refresh in ipairs(f.selectors) do refresh() end
   if f.statusText then
     local status = not isHunterOrWarlock and L.UI_STATUS_UNSUPPORTED
       or db.enabled and L.UI_STATUS_ACTIVE or L.UI_STATUS_OFF
@@ -1672,7 +1697,8 @@ RefreshOptionsUI = function()
       or L.UI_STATUS_READY
     f.statusText:SetText(status .. "\n" .. state)
     if f.windowStatus then
-      f.windowStatus:SetText(state ~= "" and state or status)
+      local notice = not isHunterOrWarlock and status or state
+      f.windowStatus:SetText(notice ~= L.UI_STATUS_READY and notice or "")
     end
   end
   f.updateRuleList()
@@ -1685,19 +1711,51 @@ local function CreateOptions()
   f.name = "PetAssist"
   f:Hide()
   f.choiceGroups = {}
+  f.selectors = {}
   local serial = 0
+  local palette = {
+    edge = {0.39, 0.31, 0.24, 1},
+    accent = {0.86, 0.65, 0.37, 1},
+    paper = {0.94, 0.90, 0.83, 1},
+    muted = {0.69, 0.65, 0.63, 1},
+    background = {0.055, 0.049, 0.066, 1},
+    sidebar = {0.080, 0.066, 0.096, 1},
+    panel = {0.102, 0.086, 0.120, 1},
+    control = {0.135, 0.111, 0.156, 1},
+    active = {0.23, 0.16, 0.19, 1},
+    hover = {0.93, 0.71, 0.47, 0.13},
+  }
+  local function Fill(parent, layer, inset, color, sublevel)
+    local texture = parent:CreateTexture(nil, layer, nil, sublevel)
+    texture:SetPoint("TOPLEFT", inset, -inset)
+    texture:SetPoint("BOTTOMRIGHT", -inset, inset)
+    texture:SetColorTexture(unpack(color))
+    return texture
+  end
   local function Text(parent, text, y, heading)
     local label = parent:CreateFontString(nil, "ARTWORK", (heading == "title" and "GameFontNormalLarge") or (heading and "GameFontNormal" or "GameFontHighlightSmall"))
     label:SetPoint("TOPLEFT", 4, -y)
     label:SetWidth(500)
     label:SetJustifyH("LEFT")
     label:SetText(text)
+    if standalone then label:SetTextColor(unpack(heading and palette.accent or palette.paper)) end
     return label
   end
   local function Button(parent, text, x, y, width, click)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    local b = CreateFrame("Button", nil, parent, not standalone and "UIPanelButtonTemplate" or nil)
     b:SetPoint("TOPLEFT", x, -y)
     b:SetSize(width, 26)
+    if standalone then
+      Fill(b, "BACKGROUND", 0, palette.edge)
+      Fill(b, "BACKGROUND", 1, palette.control, 1)
+      Fill(b, "HIGHLIGHT", 1, palette.hover)
+      local caption = b:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+      caption:SetPoint("LEFT", 8, 0)
+      caption:SetPoint("RIGHT", -8, 0)
+      caption:SetWordWrap(false)
+      caption:SetTextColor(unpack(palette.paper))
+      b:SetFontString(caption)
+    end
     b:SetText(text)
     b:SetScript("OnClick", click)
     return b
@@ -1719,19 +1777,11 @@ local function CreateOptions()
     local bg = parent:CreateTexture(nil, "BACKGROUND")
     bg:SetPoint("TOPLEFT", 0, -y)
     bg:SetSize(504, height)
-    if standalone then
-      bg:SetColorTexture(0.09, 0.13, 0.14, 1)
-    else
-      bg:SetColorTexture(0.06, 0.07, 0.09, 0.72)
-    end
+    bg:SetColorTexture(0.06, 0.07, 0.09, 0.72)
     local line = parent:CreateTexture(nil, "BACKGROUND", nil, 1)
     line:SetPoint("TOPLEFT", 0, -y)
     line:SetSize(504, 2)
-    if standalone then
-      line:SetColorTexture(0.23, 0.43, 0.40, 1)
-    else
-      line:SetColorTexture(0.64, 0.49, 0.25, 0.8)
-    end
+    line:SetColorTexture(0.64, 0.49, 0.25, 0.8)
   end
   local function Changed() Refresh(true); RefreshOptionsUI() end
   local function Choices(parent, y, entries, get, set)
@@ -1758,60 +1808,198 @@ local function CreateOptions()
     f.choiceGroups[#f.choiceGroups + 1] = group
     return group
   end
+
+  local function Hint(button, title, description)
+    button:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(title, 1, 0.82, 0.53)
+      GameTooltip:AddLine(description, 0.94, 0.90, 0.83, true)
+      GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  local function Row(parent, y, label, description)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetPoint("TOPLEFT", 0, -y)
+    row:SetSize(504, 40)
+    Fill(row, "BACKGROUND", 0, palette.panel)
+    local rule = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+    rule:SetPoint("BOTTOMLEFT", 0, 0)
+    rule:SetPoint("BOTTOMRIGHT", 0, 0)
+    rule:SetHeight(1)
+    rule:SetColorTexture(unpack(palette.edge))
+    local caption = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    caption:SetPoint("LEFT", 12, 0)
+    caption:SetTextColor(unpack(palette.paper))
+    caption:SetText(label)
+    if description then
+      local help = Button(row, "?", 472, 8, 22)
+      help:SetHeight(24)
+      Hint(help, label, description)
+    end
+    return row
+  end
+  local function Switch(row, click)
+    local check = CreateFrame("CheckButton", nil, row)
+    check:SetPoint("TOPRIGHT", -44, -8)
+    check:SetSize(72, 24)
+    Fill(check, "BACKGROUND", 0, palette.edge)
+    local track = Fill(check, "BACKGROUND", 1, palette.control, 1)
+    Fill(check, "HIGHLIGHT", 1, palette.hover)
+    local thumb = check:CreateTexture(nil, "ARTWORK")
+    thumb:SetSize(10, 12)
+    local state = check:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    state:SetPoint("CENTER", 0, 0)
+    local setChecked = check.SetChecked
+    function check:SetChecked(checked)
+      setChecked(self, checked)
+      track:SetColorTexture(unpack(checked and palette.active or palette.control))
+      thumb:ClearAllPoints()
+      thumb:SetPoint(checked and "RIGHT" or "LEFT", checked and -5 or 5, 0)
+      thumb:SetColorTexture(unpack(checked and palette.accent or palette.muted))
+      state:SetText(checked and L.UI_SWITCH_ON or L.UI_SWITCH_OFF)
+      state:SetTextColor(unpack(checked and palette.accent or palette.paper))
+    end
+    check:SetScript("OnClick", click)
+    return check
+  end
+  local function Selector(row, entries, get, set)
+    local button = Button(row, "", 224, 7, 236)
+    button:GetFontString():SetPoint("RIGHT", -26, 0)
+    local arrow = button:CreateTexture(nil, "ARTWORK")
+    arrow:SetTexture("Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+    arrow:SetSize(16, 16)
+    arrow:SetPoint("RIGHT", -7, 0)
+    local labels = {}
+    for _, entry in ipairs(entries) do labels[entry[1]] = entry[2] end
+    f.selectors[#f.selectors + 1] = function() button:SetText(labels[get()] or "") end
+    button:SetScript("OnClick", function(owner)
+      MenuUtil.CreateContextMenu(owner, function(_, menu)
+        for _, entry in ipairs(entries) do
+          local value, label = entry[1], entry[2]
+          menu:CreateRadio(label, function() return get() == value end, function()
+            set(value)
+            RefreshOptionsUI()
+          end)
+        end
+      end)
+    end)
+    return button
+  end
+
+  local applyWindow
+  local windowWidth, windowHeight = 734, 510
+  local compact = standalone and MenuUtil and MenuUtil.CreateContextMenu
   if standalone then
-    f:SetSize(734, 594)
-    f:SetPoint("CENTER")
+    f:SetSize(windowWidth, windowHeight)
+    local function WindowSettings()
+      local db = DB()
+      if type(db.optionsWindow) ~= "table" then db.optionsWindow = {} end
+      return db.optionsWindow
+    end
+    local function ValidCoordinate(value)
+      return type(value) == "number" and value >= 0 and value <= 1
+    end
+    applyWindow = function()
+      local window = WindowSettings()
+      local scale = tonumber(window.scale) or 1
+      if not (scale >= 0.8 and scale <= 1.2) then scale = 1 end
+      local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+      if width > 0 and height > 0 then
+        scale = math.min(scale, width / windowWidth, height / windowHeight)
+      end
+      f:SetScale(scale)
+      f:ClearAllPoints()
+      if ValidCoordinate(window.x) and ValidCoordinate(window.y) then
+        f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", window.x * width / scale, window.y * height / scale)
+      else
+        f:SetPoint("CENTER")
+      end
+    end
+    applyWindow()
+    f:RegisterEvent("DISPLAY_SIZE_CHANGED")
+    f:RegisterEvent("UI_SCALE_CHANGED")
+    f:SetScript("OnEvent", applyWindow)
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
     if UISpecialFrames then table.insert(UISpecialFrames, f:GetName()) end
 
-    local border = f:CreateTexture(nil, "BACKGROUND")
-    border:SetAllPoints(f)
-    border:SetColorTexture(0.24, 0.38, 0.36, 1)
-    local bg = f:CreateTexture(nil, "BACKGROUND", nil, 1)
-    bg:SetPoint("TOPLEFT", 1, -1)
-    bg:SetPoint("BOTTOMRIGHT", -1, 1)
-    bg:SetColorTexture(0.045, 0.065, 0.075, 1)
+    Fill(f, "BACKGROUND", 0, palette.edge)
+    Fill(f, "BACKGROUND", 1, palette.background, 1)
     local sidebar = f:CreateTexture(nil, "BACKGROUND", nil, 2)
-    sidebar:SetPoint("TOPLEFT", 1, -62)
+    sidebar:SetPoint("TOPLEFT", 1, -64)
     sidebar:SetPoint("BOTTOMLEFT", 1, 1)
     sidebar:SetWidth(158)
-    sidebar:SetColorTexture(0.075, 0.115, 0.125, 1)
+    sidebar:SetColorTexture(unpack(palette.sidebar))
+    local banner = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+    banner:SetPoint("TOPLEFT", 1, -1)
+    banner:SetPoint("TOPRIGHT", -1, -1)
+    banner:SetHeight(62)
+    banner:SetColorTexture(unpack(palette.sidebar))
+    if banner.SetGradient and CreateColor then
+      banner:SetGradient("HORIZONTAL", CreateColor(0.23, 0.14, 0.24, 1), CreateColor(unpack(palette.background)))
+    end
+    local divider = f:CreateTexture(nil, "BORDER")
+    divider:SetPoint("TOPLEFT", 1, -63)
+    divider:SetPoint("TOPRIGHT", -1, -63)
+    divider:SetHeight(1)
+    divider:SetColorTexture(unpack(palette.edge))
 
     local drag = CreateFrame("Frame", nil, f)
     drag:SetPoint("TOPLEFT", 1, -1)
-    drag:SetPoint("TOPRIGHT", -38, -1)
+    drag:SetPoint("TOPRIGHT", -44, -1)
     drag:SetHeight(61)
     drag:EnableMouse(true)
     drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart", function() f:StartMoving() end)
-    drag:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -4, -4)
-    close:SetScript("OnClick", function() f:Hide() end)
+    drag:SetScript("OnDragStop", function()
+      f:StopMovingOrSizing()
+      local x, y = f:GetCenter()
+      local width, height = UIParent:GetWidth(), UIParent:GetHeight()
+      if x and y and width > 0 and height > 0 then
+        local window, scale = WindowSettings(), f:GetScale()
+        window.x, window.y = x * scale / width, y * scale / height
+      end
+    end)
+    Button(f, "×", windowWidth - 40, 18, 26, function() f:Hide() end)
   end
   local icon = f:CreateTexture(nil, "ARTWORK")
   icon:SetPoint("TOPLEFT", 16, -14)
   icon:SetSize(34, 34)
-  icon:SetTexture("Interface\\Icons\\Ability_Hunter_BeastTaming")
-  local title = Text(f, "PetAssist " .. VERSION, 16, "title")
-  title:ClearAllPoints(); title:SetPoint("TOPLEFT", 58, -16)
-  local sub = Text(f, L.UI_SUBTITLE, 42)
-  sub:ClearAllPoints(); sub:SetPoint("TOPLEFT", 58, -42); sub:SetWidth(458)
-  f.enableCheck = Check(f, L.UI_ENABLED, 66, function(self)
+  icon:SetTexture(standalone and "Interface\\AddOns\\PetAssist\\icon" or "Interface\\Icons\\Ability_Hunter_BeastTaming")
+  local title = Text(f, standalone and "PetAssist" or "PetAssist " .. VERSION, 16, "title")
+  title:ClearAllPoints(); title:SetPoint("TOPLEFT", 58, standalone and -22 or -16)
+  local function SetEnabled(self)
     DB().enabled = self:GetChecked() and true or false
-    Refresh(true)
-    RefreshOptionsUI()
-  end)
-  f.enableCheck:ClearAllPoints(); f.enableCheck:SetPoint("TOPLEFT", standalone and 168 or 12, -66)
+    Changed()
+  end
+  if not compact then
+    local sub = Text(f, L.UI_SUBTITLE, 42)
+    sub:ClearAllPoints(); sub:SetPoint("TOPLEFT", 58, -42); sub:SetWidth(458)
+    f.enableCheck = Check(f, L.UI_ENABLED, 66, SetEnabled)
+    f.enableCheck:ClearAllPoints(); f.enableCheck:SetPoint("TOPLEFT", standalone and 168 or 12, -66)
+  end
 
   local pages, tabs = {}, {}
+  local pageTitle
+  if standalone then
+    pageTitle = Text(f, "", 76, "title")
+    pageTitle:ClearAllPoints()
+    pageTitle:SetPoint("TOPLEFT", 174, -76)
+  end
   local function Page(key, height)
+    if compact and key == "general" then
+      local content = CreateFrame("Frame", nil, f)
+      content:SetPoint("TOPLEFT", 174, -112)
+      content:SetPoint("BOTTOMRIGHT", -36, 46)
+      pages[key] = content
+      return content
+    end
     local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", standalone and 174 or 16, standalone and -109 or -144)
-    scroll:SetPoint("BOTTOMRIGHT", -36, standalone and 74 or 42)
+    scroll:SetPoint("TOPLEFT", standalone and 174 or 16, compact and -112 or standalone and -122 or -144)
+    scroll:SetPoint("BOTTOMRIGHT", -36, standalone and 46 or 42)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(514, height)
     scroll:SetScrollChild(content)
@@ -1821,23 +2009,22 @@ local function CreateOptions()
   end
   local extraStanceRows = SupportsAssistStance() and 72 or 0
   local general = Page("general", 878 + extraStanceRows)
-  local advanced = Page("advanced", 596)
+  local advanced = Page("advanced", compact and 340 or 596)
   local rules = Page("rules", 650)
   local diagnostics = Page("diagnostics", 790)
-  local recallY = standalone and 0 or 474
-  local targetY = standalone and 164 or 0
-  local modeY = standalone and 378 or 214
-  Panel(general, targetY, 210)
-  Panel(general, modeY, 256)
-  Panel(general, recallY, 160)
-  Panel(general, 644, 213 + extraStanceRows)
-  Panel(advanced, 0, 210)
-  Panel(advanced, 216, 360)
+  if not compact then
+    Panel(general, 0, 210)
+    Panel(general, 214, 256)
+    Panel(general, 474, 160)
+    Panel(general, 644, 213 + extraStanceRows)
+    Panel(advanced, 0, 210)
+    Panel(advanced, 216, 360)
+  end
   local function CancelCapture()
     if f.recallCapture then
       f.recallCapture:Hide()
       f.recallCapture:EnableKeyboard(false)
-      f.bindButton:SetText(L.UI_BIND)
+      f.refreshRecall()
     end
   end
   local function SelectTab(key)
@@ -1847,14 +2034,18 @@ local function CreateOptions()
       if name == key then page:Show(); tab:Disable()
       else page:Hide(); tab:Enable() end
       if tab.selection then
-        if name == key then tab.selection:Show() else tab.selection:Hide() end
+        if name == key then tab.selection:Show(); tab.marker:Show()
+        else tab.selection:Hide(); tab.marker:Hide() end
       end
     end
     f.activeTab = key
+    if pageTitle then pageTitle:SetText(tabs[key].label) end
   end
   for index, entry in ipairs({
-    {"general", L.UI_GENERAL}, {"advanced", L.UI_ADVANCED},
-    {"rules", L.UI_RULES}, {"diagnostics", L.UI_DIAGNOSTICS},
+    {"general", L.UI_GENERAL, "Ability_Hunter_BeastTaming"},
+    {"advanced", L.UI_ADVANCED, "INV_Misc_Gear_01"},
+    {"rules", L.UI_RULES, "INV_Misc_Note_01"},
+    {"diagnostics", L.UI_DIAGNOSTICS, "INV_Misc_Spyglass_02"},
   }) do
     local key, label = entry[1], entry[2]
     local tab
@@ -1862,41 +2053,52 @@ local function CreateOptions()
       tab = CreateFrame("Button", nil, f)
       tab:SetPoint("TOPLEFT", 10, -76 - (index - 1) * 42)
       tab:SetSize(138, 36)
-      local highlight = tab:CreateTexture(nil, "HIGHLIGHT")
-      highlight:SetAllPoints(tab)
-      highlight:SetColorTexture(0.16, 0.32, 0.31, 0.8)
-      local selection = tab:CreateTexture(nil, "BACKGROUND")
-      selection:SetAllPoints(tab)
-      selection:SetColorTexture(0.16, 0.30, 0.29, 1)
-      tab.selection = selection
-      local caption = Text(tab, label, 10, true)
-      caption:SetPoint("TOPLEFT", 10, -10)
-      caption:SetWidth(118)
+      Fill(tab, "HIGHLIGHT", 0, palette.hover)
+      tab.selection = Fill(tab, "BACKGROUND", 0, palette.active)
+      local marker = tab:CreateTexture(nil, "ARTWORK")
+      marker:SetPoint("TOPLEFT", 0, 0)
+      marker:SetPoint("BOTTOMLEFT", 0, 0)
+      marker:SetWidth(2)
+      marker:SetColorTexture(unpack(palette.accent))
+      tab.marker = marker
+      local glyph = tab:CreateTexture(nil, "ARTWORK", nil, 1)
+      glyph:SetPoint("LEFT", 9, 0)
+      glyph:SetSize(16, 16)
+      glyph:SetTexture("Interface\\Icons\\" .. entry[3])
+      glyph:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      local caption = Text(tab, label, 11)
+      caption:ClearAllPoints()
+      caption:SetPoint("TOPLEFT", 33, -11)
+      caption:SetWidth(99)
       tab:SetScript("OnClick", function() SelectTab(key) end)
     else
       tab = Button(f, label, 16 + (index - 1) * 126, 106, 120, function() SelectTab(key) end)
     end
+    tab.label = label
     tabs[key] = tab
   end
   f.selectTab = SelectTab
-  Text(general, L.UI_TARGET_TITLE, targetY + 8, true)
-  f.keepTargetCheck = Check(general, L.UI_KEEP_TARGET, targetY + 34, function(self)
-    DB().keepTarget = self:GetChecked() and true or false; Changed()
-  end)
-  Text(general, L.UI_KEEP_TARGET_HINT, targetY + 76)
-  f.targetSummary = Text(general, "", targetY + 142)
-  if not standalone then f.generalStatus = Text(general, "", 172) end
+  local function KeepTarget(self)
+    DB().keepTarget = self:GetChecked() and true or false
+    Changed()
+  end
+  local function SetMode(value)
+    DB().mode = value
+    Refresh(true)
+  end
+  local function RestoreStance(self)
+    DB().restoreStance = self:GetChecked() and true or false
+    Changed()
+  end
+  local function SetStance(value)
+    DB().stance = value
+    Refresh(true)
+  end
+  local function SoftCC(self)
+    DB().softCC = self:GetChecked() and true or false
+    Changed()
+  end
 
-  Text(general, L.UI_MODE, modeY + 6, true)
-  f.modeChoices = Choices(general, modeY + 32, {
-    {MODE_HARM, L.UI_HARM, L.UI_HARM_HINT},
-    {MODE_ALL, L.UI_ALL, L.UI_ALL_HINT},
-    {MODE_CUSTOM, L.UI_CUSTOM, L.UI_CUSTOM_HINT},
-  }, function() return DB().mode end, function(value) DB().mode = value; Changed() end)
-  Text(general, L.UI_STANCE, 650, true)
-  f.restoreStanceCheck = Check(general, L.UI_RESTORE, 676, function(self)
-    DB().restoreStance = self:GetChecked() and true or false; Changed()
-  end)
   local stanceChoices = {
     {"defensive", L.UI_DEFENSIVE}, {"passive", L.UI_PASSIVE},
   }
@@ -1904,18 +2106,57 @@ local function CreateOptions()
     stanceChoices[#stanceChoices + 1] = {"assist", L.UI_ASSIST}
     stanceChoices[#stanceChoices + 1] = {"aggressive", L.UI_AGGRESSIVE}
   end
-  f.stanceChoices = Choices(general, 714, stanceChoices,
-    function() return DB().stance end, function(value) DB().stance = value; Changed() end)
-  Text(general, L.UI_STANCE_HINT, 790 + extraStanceRows)
-  Text(general, L.UI_RECALL, recallY + 4, true)
-  Text(general, L.UI_RECALL_HINT, recallY + 30)
-  f.recallText = Text(general, "", recallY + 78)
-  local bindBtn = Button(general, L.UI_BIND, 4, recallY + 106, 210)
+  local bindBtn, unbindBtn
+  local function Unbind()
+    CancelCapture()
+    DB().recallKey = nil
+    Changed()
+  end
+  if compact then
+    f.enableCheck = Switch(Row(general, 0, L.UI_ENABLED), SetEnabled)
+    f.modeSelector = Selector(Row(general, 48, L.UI_ATTACK_WHEN, L.UI_ATTACK_WHEN_HINT), {
+      {MODE_HARM, L.UI_HARM_SHORT}, {MODE_ALL, L.UI_ALL_SHORT}, {MODE_CUSTOM, L.UI_CUSTOM_SHORT},
+    }, function() return DB().mode end, SetMode)
+    local recallRow = Row(general, 96, L.UI_RECALL, L.UI_RECALL_HINT)
+    bindBtn = Button(recallRow, "", 224, 7, 146)
+    unbindBtn = Button(recallRow, L.UI_CLEAR_SHORT, 376, 7, 84, Unbind)
+    f.softCcCheck = Switch(Row(general, 144, L.UI_SOFTCC_SHORT, L.UI_SAFETY_HINT), SoftCC)
+    f.keepTargetCheck = Switch(Row(general, 192, L.UI_KEEP_TARGET_SHORT, L.UI_KEEP_TARGET_HINT), KeepTarget)
+  else
+    Text(general, L.UI_TARGET_TITLE, 8, true)
+    f.keepTargetCheck = Check(general, L.UI_KEEP_TARGET, 34, KeepTarget)
+    Text(general, L.UI_KEEP_TARGET_HINT, 76)
+    f.targetSummary = Text(general, "", 142)
+    f.generalStatus = Text(general, "", 172)
+    Text(general, L.UI_MODE, 220, true)
+    f.modeChoices = Choices(general, 246, {
+      {MODE_HARM, L.UI_HARM, L.UI_HARM_HINT},
+      {MODE_ALL, L.UI_ALL, L.UI_ALL_HINT},
+      {MODE_CUSTOM, L.UI_CUSTOM, L.UI_CUSTOM_HINT},
+    }, function() return DB().mode end, SetMode)
+    Text(general, L.UI_STANCE, 650, true)
+    f.restoreStanceCheck = Check(general, L.UI_RESTORE, 676, RestoreStance)
+    f.stanceChoices = Choices(general, 714, stanceChoices, function() return DB().stance end, SetStance)
+    Text(general, L.UI_STANCE_HINT, 790 + extraStanceRows)
+    Text(general, L.UI_RECALL, 478, true)
+    Text(general, L.UI_RECALL_HINT, 504)
+    f.recallText = Text(general, "", 552)
+    bindBtn = Button(general, L.UI_BIND, 4, 580, 210)
+    Button(general, L.UI_UNBIND, 224, 580, 210, Unbind)
+  end
   f.bindButton = bindBtn
   local binderFrame = CreateFrame("Frame", nil, general)
   binderFrame:Hide()
   f.recallCapture = binderFrame
   binderFrame:SetScript("OnHide", function(self) self:EnableKeyboard(false) end)
+  f.refreshRecall = function()
+    local key = DB().recallKey
+    if f.recallText then f.recallText:SetText(string.format(L.UI_BINDING, key or L.RECALL_UNBOUND)) end
+    if not binderFrame:IsShown() then bindBtn:SetText(compact and (key or L.UI_BIND_SHORT) or L.UI_BIND) end
+    if unbindBtn then
+      if key then unbindBtn:Show() else unbindBtn:Hide() end
+    end
+  end
   bindBtn:SetScript("OnClick", function(self)
     if InCombatLockdown() then
       Print(L.CANNOT_BIND_COMBAT)
@@ -1928,8 +2169,7 @@ local function CreateOptions()
     end
     binderFrame:SetScript("OnKeyDown", function(_, key)
       if key == "ESCAPE" then
-        self:SetText(L.UI_BIND)
-        binderFrame:Hide()
+        CancelCapture()
         return
       end
       -- Modifier-only presses (including the mac Command/Meta key) wait for
@@ -1957,43 +2197,75 @@ local function CreateOptions()
       end
       ReportRecallConflict(binding)
       DB().recallKey = binding
+      CancelCapture()
       Refresh(true)
-      self:SetText(L.UI_BIND)
       Print(string.format(L.RECALL_BOUND, binding))
       RefreshOptionsUI()
-      binderFrame:Hide()
     end)
     binderFrame:Show()
   end)
 
 
-  Button(general, L.UI_UNBIND, 224, recallY + 106, 210, function()
-    CancelCapture()
-    DB().recallKey = nil; Changed()
-  end)
-
-  Text(advanced, L.UI_SAFETY, 8, true)
-  Text(advanced, L.UI_SAFETY_HINT, 34)
-  f.softCcCheck = Check(advanced, L.UI_SOFTCC, 86, function(self)
-    DB().softCC = self:GetChecked() and true or false; Changed()
-  end)
-  f.howlCheck = Check(advanced, L.HOWL_OPTION, 124, function(self)
-    DB().softCCHowl = self:GetChecked() and true or false; Changed()
-  end)
-  f.frostCheck = Check(advanced, L.FROST_OPTION, 162, function(self)
-    DB().softCCFrostTrap = self:GetChecked() and true or false; Changed()
-  end)
-  Text(advanced, L.UI_MACROS, 222, true)
-  f.macroChoices = Choices(advanced, 246, {
-    {"auto", L.UI_AUTO, L.UI_AUTO_HINT}, {"attack", L.UI_ATTACK},
-    {"recall", L.UI_RECALL_ACTION}, {"ignore", L.UI_IGNORE},
-  }, function() return DB().macroPolicy end, function(value) DB().macroPolicy = value; Changed() end)
-  Text(advanced, L.UI_MACRO_HINT, 446)
-  f.tickerCheck = Check(advanced, L.UI_TICKER, 478, function(self)
+  local function Howl(self)
+    DB().softCCHowl = self:GetChecked() and true or false
+    Changed()
+  end
+  local function Frost(self)
+    DB().softCCFrostTrap = self:GetChecked() and true or false
+    Changed()
+  end
+  local function Ticker(self)
     DB().statusTicker = self:GetChecked() and true or false
     RefreshOptionsUI()
-  end)
-  Text(advanced, L.UI_TICKER_HINT, 508)
+  end
+  local function SetMacroPolicy(value)
+    DB().macroPolicy = value
+    Refresh(true)
+  end
+  local macros = {
+    {"auto", L.UI_AUTO, L.UI_AUTO_HINT}, {"attack", L.UI_ATTACK},
+    {"recall", L.UI_RECALL_ACTION}, {"ignore", L.UI_IGNORE},
+  }
+  if compact then
+    f.restoreStanceCheck = Switch(Row(advanced, 0, L.UI_RESTORE_SHORT, L.UI_STANCE_HINT), RestoreStance)
+    f.stanceSelector = Selector(Row(advanced, 42, L.UI_STANCE_SHORT), stanceChoices,
+      function() return DB().stance end, SetStance)
+    f.howlCheck = Switch(Row(advanced, 84, L.HOWL_OPTION), Howl)
+    f.frostCheck = Switch(Row(advanced, 126, L.FROST_OPTION), Frost)
+    f.macroSelector = Selector(Row(advanced, 168, L.UI_MACROS_SHORT, L.UI_MACRO_HINT), macros,
+      function() return DB().macroPolicy end, SetMacroPolicy)
+    f.tickerCheck = Switch(Row(advanced, 210, L.UI_TICKER_SHORT, L.UI_TICKER_HINT), Ticker)
+
+    Text(advanced, L.UI_WINDOW, 263, true)
+    local windowRow = Row(advanced, 286, L.UI_WINDOW_SCALE)
+    f.scaleSelector = Selector(windowRow, {
+      {0.8, "80%"}, {0.9, "90%"}, {1, "100%"}, {1.1, "110%"}, {1.2, "120%"},
+    }, function()
+      local scale = tonumber(DB().optionsWindow.scale) or 1
+      return scale >= 0.8 and scale <= 1.2 and scale or 1
+    end, function(scale)
+      DB().optionsWindow.scale = scale
+      applyWindow()
+    end)
+    f.scaleSelector:SetWidth(146)
+    local reset = Button(windowRow, L.UI_WINDOW_RESET, 376, 7, 84, function()
+      DB().optionsWindow = nil
+      applyWindow()
+      RefreshOptionsUI()
+    end)
+    Hint(reset, L.UI_WINDOW_RESET, L.UI_WINDOW_RESET_HINT)
+  else
+    Text(advanced, L.UI_SAFETY, 8, true)
+    Text(advanced, L.UI_SAFETY_HINT, 34)
+    f.softCcCheck = Check(advanced, L.UI_SOFTCC, 86, SoftCC)
+    f.howlCheck = Check(advanced, L.HOWL_OPTION, 124, Howl)
+    f.frostCheck = Check(advanced, L.FROST_OPTION, 162, Frost)
+    Text(advanced, L.UI_MACROS, 222, true)
+    f.macroChoices = Choices(advanced, 246, macros, function() return DB().macroPolicy end, SetMacroPolicy)
+    Text(advanced, L.UI_MACRO_HINT, 446)
+    f.tickerCheck = Check(advanced, L.UI_TICKER, 478, Ticker)
+    Text(advanced, L.UI_TICKER_HINT, 508)
+  end
   f.statusText = Text(diagnostics, "", 8, true)
   f.refreshButton = Button(diagnostics, L.UI_REFRESH_BUTTON, 4, 62, 220, function()
     Refresh(false); RefreshOptionsUI()
@@ -2026,26 +2298,34 @@ local function CreateOptions()
     layoutDiagnostics()
   end)
   local debugTitle = Text(diagnostics, L.UI_DEBUG, 460, true)
-  f.debugCheck = Check(diagnostics, L.UI_DEBUG_ENABLE, 486, function(self)
+  local function DebugRecording(self)
     SetDebugEnabled(self:GetChecked() and true or false); RefreshOptionsUI()
-  end)
-  local debugHint = Text(diagnostics, L.UI_DEBUG_HINT, 526)
+  end
+  local debugRow, debugHint
+  if compact then
+    debugRow = Row(diagnostics, 376, L.UI_DEBUG_ENABLE, L.UI_DEBUG_HINT)
+    f.debugCheck = Switch(debugRow, DebugRecording)
+  else
+    f.debugCheck = Check(diagnostics, L.UI_DEBUG_ENABLE, 486, DebugRecording)
+    debugHint = Text(diagnostics, L.UI_DEBUG_HINT, 526)
+  end
   f.reportButton = Button(diagnostics, L.UI_REPORT, 4, 596, 250, function()
     local name = diagnosticName:GetText():match("^%s*(.-)%s*$")
     diagnosticName:ClearFocus(); OpenDebugReport(name ~= "" and name or nil)
   end)
   f.clearDebugButton = Button(diagnostics, L.UI_DEBUG_CLEAR, 264, 596, 220, ClearDebugLog)
   layoutDiagnostics = function()
-    local top = math.max(460, 306 + f.diagnosticResult:GetStringHeight() + 24)
+    local top = math.max(compact and 338 or 460, 306 + f.diagnosticResult:GetStringHeight() + (compact and 20 or 24))
     local function Move(element, x, y)
       element:ClearAllPoints(); element:SetPoint("TOPLEFT", x, -y)
     end
     Move(debugTitle, 4, top)
-    Move(f.debugCheck, 0, top + 26)
-    Move(debugHint, 4, top + 66)
-    Move(f.reportButton, 4, top + 136)
-    Move(f.clearDebugButton, 264, top + 136)
-    diagnostics:SetHeight(top + 180)
+    Move(debugRow or f.debugCheck, 0, top + 26)
+    if debugHint then Move(debugHint, 4, top + 66) end
+    local buttonY = top + (compact and 78 or 136)
+    Move(f.reportButton, 4, buttonY)
+    Move(f.clearDebugButton, 264, buttonY)
+    diagnostics:SetHeight(buttonY + 44)
   end
   f.clearDiagnostic = function()
     f.diagnosticResult:SetText("")
@@ -2115,12 +2395,22 @@ local function CreateOptions()
   end)
   f.ruleDrop:SetScript("OnReceiveDrag", ReceiveRuleMacro)
   local policyLabels = {attack=L.UI_ATTACK, recall=L.UI_RECALL_ACTION, ignore=L.UI_IGNORE}
-  f.ruleChoices = Choices(rules, 126, {
+  local ruleChoices = {
     {"attack", L.UI_ATTACK}, {"recall", L.UI_RECALL_ACTION},
     {"ignore", L.UI_IGNORE}, {"clear", L.UI_DEFAULT},
-  }, function() return ruleMode end, function(value) ruleMode = value end)
-  f.ruleNotice = Text(rules, "", 306)
-  f.ruleApply = Button(rules, L.UI_SAVE, 4, 274, 210, function()
+  }
+  local function GetRuleMode() return ruleMode end
+  local function SetRuleMode(value) ruleMode = value end
+  if compact then
+    ruleChoices[4][2] = L.UI_RULE_REMOVE
+    f.ruleSelector = Selector(Row(rules, 128, L.UI_RULE_ACTION), ruleChoices, GetRuleMode, SetRuleMode)
+  else
+    f.ruleChoices = Choices(rules, 126, ruleChoices, GetRuleMode, SetRuleMode)
+  end
+  local ruleSaveY = compact and 180 or 274
+  local ruleListY = compact and 284 or 400
+  f.ruleNotice = Text(rules, "", ruleSaveY + 32)
+  f.ruleApply = Button(rules, L.UI_SAVE, 4, ruleSaveY, 210, function()
     local name = ruleName:GetText():match("^%s*(.-)%s*$")
     if name == "" then f.ruleNotice:SetText(L.UI_ENTER_NAME); return end
     DB().rules[name] = nil
@@ -2129,8 +2419,14 @@ local function CreateOptions()
     Changed()
     f.ruleNotice:SetText(string.format(ruleMode == "clear" and L.UI_REMOVED_NOTICE or L.UI_SAVED_NOTICE, name))
   end)
-  Text(rules, L.UI_SAVED, 370, true)
-  local empty = Text(rules, L.UI_EMPTY, 402)
+  if compact then
+    f.ruleApply:GetFontString():SetTextColor(unpack(palette.accent))
+    f.selectors[#f.selectors + 1] = function()
+      f.ruleApply:SetText(ruleMode == "clear" and L.UI_RULE_REMOVE or L.UI_SAVE)
+    end
+  end
+  Text(rules, L.UI_SAVED, ruleListY - 30, true)
+  local empty = Text(rules, L.UI_EMPTY, ruleListY + 2)
   local rows = {}
   local exclusions = CreateFrame("Frame", nil, rules)
   exclusions:SetSize(514, 220)
@@ -2158,7 +2454,7 @@ local function CreateOptions()
     for name in pairs(DB().rules) do names[#names + 1] = name end
     table.sort(names)
     for i, name in ipairs(names) do
-      if not rows[i] then rows[i] = Button(rules, "", 4, 400 + (i - 1) * 32, 488) end
+      if not rows[i] then rows[i] = Button(rules, "", 4, ruleListY + (i - 1) * 32, 488) end
       local row = rows[i]
       row:SetText(name .. " — " .. (policyLabels[DB().rules[name]] or DB().rules[name]))
       row:SetScript("OnClick", function()
@@ -2171,7 +2467,7 @@ local function CreateOptions()
     for i = #names + 1, #rows do rows[i]:Hide() end
     if #names == 0 then empty:Show() else empty:Hide() end
     f.ruleRows = rows
-    local bottom = 410 + math.max(1, #names) * 32 + 20
+    local bottom = ruleListY + 30 + math.max(1, #names) * 32
     exclusions:ClearAllPoints(); exclusions:SetPoint("TOPLEFT", 0, -bottom)
     local blocked = {}
     for name in pairs(DB().blacklist) do blocked[#blocked + 1] = name end
@@ -2183,14 +2479,20 @@ local function CreateOptions()
   end
   if standalone then
     f.windowStatus = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    f.windowStatus:SetPoint("BOTTOMLEFT", 174, 43)
-    f.windowStatus:SetPoint("BOTTOMRIGHT", -36, 43)
+    f.windowStatus:SetPoint("BOTTOMLEFT", 174, 17)
+    f.windowStatus:SetPoint("BOTTOMRIGHT", -36, 17)
     f.windowStatus:SetJustifyH("LEFT")
+    f.windowStatus:SetTextColor(unpack(palette.accent))
+    local version = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    version:SetPoint("BOTTOMLEFT", 16, 17)
+    version:SetText("v" .. VERSION)
+    version:SetTextColor(unpack(palette.muted))
+  else
+    local footer = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    footer:SetPoint("BOTTOMLEFT", 16, 12)
+    footer:SetPoint("BOTTOMRIGHT", -16, 12)
+    footer:SetJustifyH("LEFT"); footer:SetText(L.UI_AUTOSAVE)
   end
-  local footer = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-  footer:SetPoint("BOTTOMLEFT", standalone and 174 or 16, 12)
-  footer:SetPoint("BOTTOMRIGHT", standalone and -36 or -16, 12)
-  footer:SetJustifyH("LEFT"); footer:SetText(L.UI_AUTOSAVE)
   f:SetScript("OnShow", RefreshOptionsUI)
   f:SetScript("OnHide", function()
     if standalone then f:StopMovingOrSizing() end

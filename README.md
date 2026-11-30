@@ -12,12 +12,14 @@ Run **`/pa config`**. In Forever, this opens a separate window with navigation o
 
 | Section | Controls |
 |---|---|
-| **General** | Recall key, keep the pet's current target, attack mode and preferred stance |
-| **Advanced** | SoftCC Guard, optional crowd-control spells, macro policy and action notes |
+| **General** | Enable PetAssist, select the attack mode, assign Recall, toggle SoftCC Guard and keep the pet's target |
+| **Advanced** | Preferred stance, optional crowd-control spells, macro policy, action notes and window scale |
 | **Rules** | Spell and macro overrides and custom exclusions |
 | **Diagnostics** | Addon status, button inspector, action-bar refresh and diagnostic reports |
 
-Preferences save automatically. For spell and macro overrides, click **Save rule**. Changes affecting action bars apply after combat. The Forever window shows the current status at the bottom.
+In Forever, the main controls fit on one screen. Hover over **?** for details. Window position and scale are saved for your character. Reset both in **Advanced → Window**. In Classic Era, the preferred stance is in **General** and SoftCC Guard is in **Advanced**.
+
+Preferences save automatically. For spell and macro overrides, click **Save rule**. If action-bar changes are waiting for combat to end, the Forever window shows a notice at the bottom.
 
 ## Pet controls
 
