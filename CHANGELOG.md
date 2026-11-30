@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.11.0-alpha.1
+## 1.11.0
 
 - **Settings redesign for WoW Forever.** The settings now open in a separate, movable window with sidebar navigation, quick access to the Recall key, and a status line for pending changes.
 

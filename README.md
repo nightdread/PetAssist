@@ -83,7 +83,7 @@ Recording is off by default. The log keeps up to 100 events across `/reload`. Re
 | WoW Forever | `PetAssist_Camelot.toc` | `16001` |
 | Classic Era | `PetAssist.toc` | `11509` |
 
-PetAssist supports Blizzard action bars and action-slot buttons from Dominos, Bartender4 and ElvUI. Third-party bar behavior can vary by client build. If secure action-bar handling is unavailable on Forever, PetAssist reports it in chat and Recall remains available. The Forever settings window is in alpha testing.
+PetAssist supports Blizzard action bars and action-slot buttons from Dominos, Bartender4 and ElvUI. Third-party bar behavior can vary by client build. If secure action-bar handling is unavailable on Forever, PetAssist reports it in chat and Recall remains available.
 
 The new window text is available in English and Russian, with English fallback for other locales. Existing translations also cover German, French, Spanish, Brazilian Portuguese, Italian, Korean, Simplified Chinese and Traditional Chinese.
 
