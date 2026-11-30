@@ -508,6 +508,7 @@ local UI_TRANSLATIONS = {
     REPORT_TITLE = "PetAssist — diagnostic report", REPORT_COPY = "Click the text, select all (Ctrl+A / Cmd+A), copy and send it with the steps to reproduce.",
     UI_ENABLED = "Enable PetAssist", UI_SUBTITLE = "Commands are sent on input, even if the cast fails.",
     UI_GENERAL = "General", UI_ADVANCED = "Advanced", UI_RULES = "Rules", UI_DIAGNOSTICS = "Diagnostics",
+    UI_OPEN_SETTINGS = "Open PetAssist",
     UI_MODE = "When should your pet attack? Choose one.", UI_HARM = "Offensive abilities (recommended)",
     UI_HARM_HINT = "Attack with damage spells and curses; leave buffs and utility abilities alone.",
     UI_ALL = "All supported abilities and items", UI_ALL_HINT = "Also attack when using buffs, stones and other utility actions.",
@@ -570,6 +571,7 @@ local UI_TRANSLATIONS = {
     REPORT_TITLE = "PetAssist — отчёт об ошибке", REPORT_COPY = "Нажмите на текст, выделите всё (Ctrl+A / Cmd+A), скопируйте и отправьте вместе с шагами воспроизведения.",
     UI_ENABLED = "Включить PetAssist", UI_SUBTITLE = "Команда при нажатии, даже если способность не сработала.",
     UI_GENERAL = "Основные", UI_ADVANCED = "Дополнительно", UI_RULES = "Правила", UI_DIAGNOSTICS = "Диагностика",
+    UI_OPEN_SETTINGS = "Открыть PetAssist",
     UI_MODE = "Когда питомец должен атаковать? Выберите один вариант.", UI_HARM = "Атакующие способности (рекомендуется)",
     UI_HARM_HINT = "Атаковать при заклинаниях урона и проклятиях; не реагировать на усиления и служебные способности.",
     UI_ALL = "Все поддерживаемые способности и предметы", UI_ALL_HINT = "Атаковать также при усилениях, использовании камней и других служебных действиях.",
@@ -1638,7 +1640,9 @@ RefreshOptionsUI = function()
   f.restoreStanceCheck:SetChecked(db.restoreStance ~= false)
   f.keepTargetCheck:SetChecked(db.keepTarget == true)
   f.targetSummary:SetText(db.keepTarget and L.UI_TARGET_KEPT or L.UI_TARGET_SWITCHES)
-  f.generalStatus:SetText(pendingRefresh and L.UI_STATUS_PENDING or L.UI_AUTOSAVE)
+  if f.generalStatus then
+    f.generalStatus:SetText(pendingRefresh and L.UI_STATUS_PENDING or L.UI_AUTOSAVE)
+  end
   f.howlCheck:SetChecked(db.softCCHowl)
   f.frostCheck:SetChecked(db.softCCFrostTrap)
   if f.tickerCheck then f.tickerCheck:SetChecked(db.statusTicker ~= false) end
@@ -1667,13 +1671,17 @@ RefreshOptionsUI = function()
       or db.enabled and not header:GetAttribute("pa_enabled") and L.UI_STATUS_UNAVAILABLE
       or L.UI_STATUS_READY
     f.statusText:SetText(status .. "\n" .. state)
+    if f.windowStatus then
+      f.windowStatus:SetText(state ~= "" and state or status)
+    end
   end
   f.updateRuleList()
 end
 
 local function CreateOptions()
   if optionsFrame then return optionsFrame end
-  local f = CreateFrame("Frame", "PetAssistOptionsPanel")
+  local standalone = Compat and Compat.isForever
+  local f = CreateFrame("Frame", "PetAssistOptionsPanel", standalone and UIParent or nil)
   f.name = "PetAssist"
   f:Hide()
   f.choiceGroups = {}
@@ -1711,11 +1719,19 @@ local function CreateOptions()
     local bg = parent:CreateTexture(nil, "BACKGROUND")
     bg:SetPoint("TOPLEFT", 0, -y)
     bg:SetSize(504, height)
-    bg:SetColorTexture(0.06, 0.07, 0.09, 0.72)
+    if standalone then
+      bg:SetColorTexture(0.09, 0.13, 0.14, 1)
+    else
+      bg:SetColorTexture(0.06, 0.07, 0.09, 0.72)
+    end
     local line = parent:CreateTexture(nil, "BACKGROUND", nil, 1)
     line:SetPoint("TOPLEFT", 0, -y)
     line:SetSize(504, 2)
-    line:SetColorTexture(0.64, 0.49, 0.25, 0.8)
+    if standalone then
+      line:SetColorTexture(0.23, 0.43, 0.40, 1)
+    else
+      line:SetColorTexture(0.64, 0.49, 0.25, 0.8)
+    end
   end
   local function Changed() Refresh(true); RefreshOptionsUI() end
   local function Choices(parent, y, entries, get, set)
@@ -1742,6 +1758,40 @@ local function CreateOptions()
     f.choiceGroups[#f.choiceGroups + 1] = group
     return group
   end
+  if standalone then
+    f:SetSize(734, 594)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    if UISpecialFrames then table.insert(UISpecialFrames, f:GetName()) end
+
+    local border = f:CreateTexture(nil, "BACKGROUND")
+    border:SetAllPoints(f)
+    border:SetColorTexture(0.24, 0.38, 0.36, 1)
+    local bg = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+    bg:SetPoint("TOPLEFT", 1, -1)
+    bg:SetPoint("BOTTOMRIGHT", -1, 1)
+    bg:SetColorTexture(0.045, 0.065, 0.075, 1)
+    local sidebar = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+    sidebar:SetPoint("TOPLEFT", 1, -62)
+    sidebar:SetPoint("BOTTOMLEFT", 1, 1)
+    sidebar:SetWidth(158)
+    sidebar:SetColorTexture(0.075, 0.115, 0.125, 1)
+
+    local drag = CreateFrame("Frame", nil, f)
+    drag:SetPoint("TOPLEFT", 1, -1)
+    drag:SetPoint("TOPRIGHT", -38, -1)
+    drag:SetHeight(61)
+    drag:EnableMouse(true)
+    drag:RegisterForDrag("LeftButton")
+    drag:SetScript("OnDragStart", function() f:StartMoving() end)
+    drag:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", -4, -4)
+    close:SetScript("OnClick", function() f:Hide() end)
+  end
   local icon = f:CreateTexture(nil, "ARTWORK")
   icon:SetPoint("TOPLEFT", 16, -14)
   icon:SetSize(34, 34)
@@ -1755,13 +1805,13 @@ local function CreateOptions()
     Refresh(true)
     RefreshOptionsUI()
   end)
-  f.enableCheck:ClearAllPoints(); f.enableCheck:SetPoint("TOPLEFT", 12, -66)
+  f.enableCheck:ClearAllPoints(); f.enableCheck:SetPoint("TOPLEFT", standalone and 168 or 12, -66)
 
   local pages, tabs = {}, {}
   local function Page(key, height)
     local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 16, -144)
-    scroll:SetPoint("BOTTOMRIGHT", -36, 42)
+    scroll:SetPoint("TOPLEFT", standalone and 174 or 16, standalone and -109 or -144)
+    scroll:SetPoint("BOTTOMRIGHT", -36, standalone and 74 or 42)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(514, height)
     scroll:SetScrollChild(content)
@@ -1774,9 +1824,12 @@ local function CreateOptions()
   local advanced = Page("advanced", 596)
   local rules = Page("rules", 650)
   local diagnostics = Page("diagnostics", 790)
-  Panel(general, 0, 210)
-  Panel(general, 214, 256)
-  Panel(general, 474, 160)
+  local recallY = standalone and 0 or 474
+  local targetY = standalone and 164 or 0
+  local modeY = standalone and 378 or 214
+  Panel(general, targetY, 210)
+  Panel(general, modeY, 256)
+  Panel(general, recallY, 160)
   Panel(general, 644, 213 + extraStanceRows)
   Panel(advanced, 0, 210)
   Panel(advanced, 216, 360)
@@ -1790,26 +1843,52 @@ local function CreateOptions()
   local function SelectTab(key)
     CancelCapture()
     for name, page in pairs(pages) do
-      if name == key then page:Show(); tabs[name]:Disable()
-      else page:Hide(); tabs[name]:Enable() end
+      local tab = tabs[name]
+      if name == key then page:Show(); tab:Disable()
+      else page:Hide(); tab:Enable() end
+      if tab.selection then
+        if name == key then tab.selection:Show() else tab.selection:Hide() end
+      end
     end
     f.activeTab = key
   end
-  tabs.general = Button(f, L.UI_GENERAL, 16, 106, 120, function() SelectTab("general") end)
-  tabs.advanced = Button(f, L.UI_ADVANCED, 142, 106, 120, function() SelectTab("advanced") end)
-  tabs.rules = Button(f, L.UI_RULES, 268, 106, 120, function() SelectTab("rules") end)
-  tabs.diagnostics = Button(f, L.UI_DIAGNOSTICS, 394, 106, 120, function() SelectTab("diagnostics") end)
+  for index, entry in ipairs({
+    {"general", L.UI_GENERAL}, {"advanced", L.UI_ADVANCED},
+    {"rules", L.UI_RULES}, {"diagnostics", L.UI_DIAGNOSTICS},
+  }) do
+    local key, label = entry[1], entry[2]
+    local tab
+    if standalone then
+      tab = CreateFrame("Button", nil, f)
+      tab:SetPoint("TOPLEFT", 10, -76 - (index - 1) * 42)
+      tab:SetSize(138, 36)
+      local highlight = tab:CreateTexture(nil, "HIGHLIGHT")
+      highlight:SetAllPoints(tab)
+      highlight:SetColorTexture(0.16, 0.32, 0.31, 0.8)
+      local selection = tab:CreateTexture(nil, "BACKGROUND")
+      selection:SetAllPoints(tab)
+      selection:SetColorTexture(0.16, 0.30, 0.29, 1)
+      tab.selection = selection
+      local caption = Text(tab, label, 10, true)
+      caption:SetPoint("TOPLEFT", 10, -10)
+      caption:SetWidth(118)
+      tab:SetScript("OnClick", function() SelectTab(key) end)
+    else
+      tab = Button(f, label, 16 + (index - 1) * 126, 106, 120, function() SelectTab(key) end)
+    end
+    tabs[key] = tab
+  end
   f.selectTab = SelectTab
-  Text(general, L.UI_TARGET_TITLE, 8, true)
-  f.keepTargetCheck = Check(general, L.UI_KEEP_TARGET, 34, function(self)
+  Text(general, L.UI_TARGET_TITLE, targetY + 8, true)
+  f.keepTargetCheck = Check(general, L.UI_KEEP_TARGET, targetY + 34, function(self)
     DB().keepTarget = self:GetChecked() and true or false; Changed()
   end)
-  Text(general, L.UI_KEEP_TARGET_HINT, 76)
-  f.targetSummary = Text(general, "", 142)
-  f.generalStatus = Text(general, "", 172)
+  Text(general, L.UI_KEEP_TARGET_HINT, targetY + 76)
+  f.targetSummary = Text(general, "", targetY + 142)
+  if not standalone then f.generalStatus = Text(general, "", 172) end
 
-  Text(general, L.UI_MODE, 220, true)
-  f.modeChoices = Choices(general, 246, {
+  Text(general, L.UI_MODE, modeY + 6, true)
+  f.modeChoices = Choices(general, modeY + 32, {
     {MODE_HARM, L.UI_HARM, L.UI_HARM_HINT},
     {MODE_ALL, L.UI_ALL, L.UI_ALL_HINT},
     {MODE_CUSTOM, L.UI_CUSTOM, L.UI_CUSTOM_HINT},
@@ -1828,10 +1907,10 @@ local function CreateOptions()
   f.stanceChoices = Choices(general, 714, stanceChoices,
     function() return DB().stance end, function(value) DB().stance = value; Changed() end)
   Text(general, L.UI_STANCE_HINT, 790 + extraStanceRows)
-  Text(general, L.UI_RECALL, 478, true)
-  Text(general, L.UI_RECALL_HINT, 504)
-  f.recallText = Text(general, "", 552)
-  local bindBtn = Button(general, L.UI_BIND, 4, 580, 210)
+  Text(general, L.UI_RECALL, recallY + 4, true)
+  Text(general, L.UI_RECALL_HINT, recallY + 30)
+  f.recallText = Text(general, "", recallY + 78)
+  local bindBtn = Button(general, L.UI_BIND, 4, recallY + 106, 210)
   f.bindButton = bindBtn
   local binderFrame = CreateFrame("Frame", nil, general)
   binderFrame:Hide()
@@ -1888,7 +1967,7 @@ local function CreateOptions()
   end)
 
 
-  Button(general, L.UI_UNBIND, 224, 580, 210, function()
+  Button(general, L.UI_UNBIND, 224, recallY + 106, 210, function()
     CancelCapture()
     DB().recallKey = nil; Changed()
   end)
@@ -2102,11 +2181,19 @@ local function CreateOptions()
     local listHeight = excludedText:GetStringHeight()
     rules:SetHeight(bottom + 180 + listHeight + 24)
   end
+  if standalone then
+    f.windowStatus = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    f.windowStatus:SetPoint("BOTTOMLEFT", 174, 43)
+    f.windowStatus:SetPoint("BOTTOMRIGHT", -36, 43)
+    f.windowStatus:SetJustifyH("LEFT")
+  end
   local footer = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-  footer:SetPoint("BOTTOMLEFT", 16, 12); footer:SetPoint("BOTTOMRIGHT", -16, 12)
+  footer:SetPoint("BOTTOMLEFT", standalone and 174 or 16, 12)
+  footer:SetPoint("BOTTOMRIGHT", standalone and -36 or -16, 12)
   footer:SetJustifyH("LEFT"); footer:SetText(L.UI_AUTOSAVE)
   f:SetScript("OnShow", RefreshOptionsUI)
   f:SetScript("OnHide", function()
+    if standalone then f:StopMovingOrSizing() end
     CancelCapture(); ruleName:ClearFocus(); excludedName:ClearFocus(); diagnosticName:ClearFocus()
   end)
   optionsFrame = f
@@ -2121,16 +2208,37 @@ local function RegisterOptionsPanel()
     return
   end
 
-  if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+  local hasSettings = Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory
+  if not hasSettings and not InterfaceOptions_AddCategory then return end
+  if Compat and Compat.isForever then
+    -- Keep Blizzard's AddOns entry as a launcher for the independent window.
+    local window = panel
+    panel = CreateFrame("Frame", "PetAssistSettingsLauncher")
+    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 16, -16)
+    title:SetText(window.name)
+    local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    open:SetPoint("TOPLEFT", 16, -52)
+    open:SetSize(230, 28)
+    open:SetText(L.UI_OPEN_SETTINGS)
+    open:SetScript("OnClick", function() window:Show() end)
+    panel.name = window.name
+  end
+  if hasSettings then
     settingsCategory = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
     Settings.RegisterAddOnCategory(settingsCategory)
   elseif InterfaceOptions_AddCategory then
     InterfaceOptions_AddCategory(panel)
+    settingsCategory = panel
   end
 end
 
 local function ToggleOptions()
   RegisterOptionsPanel()
+  if Compat and Compat.isForever then
+    optionsFrame:Show()
+    return
+  end
   RefreshOptionsUI()
 
   if settingsCategory and Settings and Settings.OpenToCategory then

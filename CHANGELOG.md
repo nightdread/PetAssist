@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.0-alpha.1
+
+### New in the WoW Forever alpha
+
+- **Separate settings window.** Open it with `/pa config`, from the addon menu by the minimap, or from the PetAssist page in the game's AddOns settings. Drag the title bar to move it.
+- **Sidebar navigation.** Switch between General, Advanced, Rules, and Diagnostics. Assign the Recall key at the top of General.
+- **Settings status.** See when your changes have taken effect or are waiting for combat to end.
+
+Automated checks passed for Forever and Classic Era. The new window still needs an in-game check on Forever.
+
 ## 1.10.0
 
 ### New in WoW Forever

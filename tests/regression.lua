@@ -118,7 +118,8 @@ function Frame:GetStringHeight() return 28 end
 function Frame:Show() self.shown = true; if self.scripts.OnShow then self.scripts.OnShow(self) end end
 for _, method in ipairs({"RegisterForClicks", "RegisterForDrag", "RegisterEvent", "SetPoint", "SetSize",
   "SetWidth", "SetHeight", "SetJustifyH", "SetBackdrop", "SetMultiLine", "SetFontObject", "SetMaxLetters", "SetFocus", "HighlightText", "SetPropagateKeyboardInput", "ClearAllPoints",
-  "SetFrameStrata", "SetAutoFocus", "ClearFocus", "SetAllPoints", "SetTexture"}) do Frame[method] = function() end end
+  "SetFrameStrata", "SetAutoFocus", "ClearFocus", "SetAllPoints", "SetTexture",
+  "SetClampedToScreen", "SetMovable", "EnableMouse", "StartMoving", "StopMovingOrSizing"}) do Frame[method] = function() end end
 function CreateFrame(kind, name, parent, template)
   local f = setmetatable({name=name, parent=parent, attrs={}, refs={}, scripts={}, shown=true}, Frame)
   if name then _G[name] = f end
@@ -127,6 +128,7 @@ function CreateFrame(kind, name, parent, template)
   return f
 end
 UIParent = CreateFrame("Frame", "UIParent")
+UISpecialFrames = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, value) messages[#messages + 1] = value end }
 SlashCmdList = {}
 BOOKTYPE_SPELL = "spell"
@@ -210,10 +212,14 @@ C_Timer = {
   end,
   After = function(_, fn) timers[#timers + 1] = {fn=fn} end,
 }
+local settingsCanvas
 Settings = {
-  RegisterCanvasLayoutCategory = function() return {GetID=function() return 1 end} end,
+  RegisterCanvasLayoutCategory = function(panel)
+    settingsCanvas = panel
+    return {GetID=function() return 1 end}
+  end,
   RegisterAddOnCategory = function() end,
-  OpenToCategory = function() if PetAssistOptionsPanel then PetAssistOptionsPanel:Show() end end,
+  OpenToCategory = function() if settingsCanvas then settingsCanvas:Show() end end,
 }
 local bar = CreateFrame("Frame", "TestBar")
 bar:SetAttribute("actionpage", 1)
@@ -260,6 +266,40 @@ if FOREVER_ONLY then
     PetAssistOptionsPanel:Hide()
     PetAssist_CompartmentClick("PetAssist", "LeftButton")
     assert(PetAssistOptionsPanel:IsShown())
+  end)
+  check("Forever settings open independently from chat and the game settings launcher", function()
+    local window = PetAssistOptionsPanel
+    assert(window:GetParent() == UIParent and UISpecialFrames[1] == window:GetName())
+    assert(settingsCanvas == PetAssistSettingsLauncher)
+    window:Hide()
+    command("config")
+    assert(window:IsShown() and window.windowStatus:GetText() ~= "")
+    window.selectTab("rules")
+    window:Hide()
+    Settings.OpenToCategory(1)
+    assert(not window:IsShown())
+    for _, frame in ipairs(frames) do
+      if frame:GetParent() == settingsCanvas and frame.scripts.OnClick then
+        frame.scripts.OnClick(frame)
+        break
+      end
+    end
+    assert(window:IsShown() and window.activeTab == "rules")
+    window.selectTab("general")
+    window.bindButton.scripts.OnClick(window.bindButton)
+    assert(window.recallCapture.keyboard)
+    window:Hide()
+    assert(not window.recallCapture.keyboard)
+    window:Show()
+    combat = true
+    event("PLAYER_REGEN_DISABLED")
+    command("keeptarget on")
+    assert(window.windowStatus:GetText() == "Changes are waiting for combat to end.")
+    combat = false
+    event("PLAYER_REGEN_ENABLED")
+    flush()
+    assert(window.windowStatus:GetText() ~= "Changes are waiting for combat to end.")
+    command("keeptarget off")
   end)
   if FORCE_SNIPPET_FAIL then
     check("snippet failure keeps Recall path and disables wraps", function()

@@ -1,238 +1,94 @@
 # PetAssist
 
-Warlock / Hunter pet helper for **Classic Era** and **WoW Forever** (experimental): SoftCC recall on Fear/Banish-style CC, optional `/petattack` with your cast, rules and Recall key. Separate CurseForge packages identify each client flavor.
-
-## Why
-
-In Classic Era, a pet on **Defensive** only joins after you (or the pet) take damage. Ranged openers leave the pet idle. Blizzard blocks `PetAttack()` from normal addon code, so PetAssist uses secure action-bar keybinds and OnClick wrappers instead. The wrapper issues the pet command, then uses `/click` to execute the original button. Spells and user macro bodies are never reconstructed or truncated.
-
-On Forever, Defensive often auto-engages more like Assist; SoftCC and Recall remain the main value. Explicit assist and `/petattack` still help on Passive or when you want bar-driven send.
+Pet control for **Warlocks and Hunters** in **WoW Forever** and **Classic Era**. Recall your pet when you use crowd control, send it to attack with selected action-bar abilities, and set exceptions for spells and macros.
 
 ## Install
 
-**Classic Era**
+Download the package for your client from [CurseForge](https://www.curseforge.com/wow/addons/petassist/files). To install manually, extract the `PetAssist` folder into `Interface/AddOns` under `_forever_` (or `_classic_beta_`, depending on your Forever installation) or `_classic_era_`. Restart the client and enable PetAssist at character selection if needed.
 
-1. Copy the `PetAssist` folder into `World of Warcraft/_classic_era_/Interface/AddOns/`
-2. Restart the game or `/reload`
-3. Enable **PetAssist** on the character addon list if needed
+## Settings
 
-**Forever** (experimental)
+Run **`/pa config`**. In Forever, this opens a separate window with navigation on the left. You can also open it from the addon menu by the minimap or from **Esc → Options → AddOns → PetAssist → Open PetAssist**. Drag the title bar to move the window. Close it with **Esc** or **×**. In Classic Era, `/pa config` opens the game's AddOns settings page.
 
-1. Copy the same `PetAssist` folder into `World of Warcraft/_forever_/Interface/AddOns/` or `_classic_beta_/Interface/AddOns/` (whichever your client uses)
-2. Restart the game or `/reload`
-3. Confirm the addon list shows Interface `16001` / Forever TOC (`PetAssist_Camelot.toc`)
+| Section | Controls |
+|---|---|
+| **General** | Recall key, keep the pet's current target, attack mode and preferred stance |
+| **Advanced** | SoftCC Guard, optional crowd-control spells, macro policy and action notes |
+| **Rules** | Spell and macro overrides and custom exclusions |
+| **Diagnostics** | Addon status, button inspector, action-bar refresh and diagnostic reports |
 
-## Usage
+Preferences save automatically. For spell and macro overrides, click **Save rule**. Changes affecting action bars apply after combat. The Forever window shows the current status at the bottom.
 
-- In Forever, open PetAssist from the addon menu by the minimap, or use `/pa config`.
-- Put an enemy on target and press your spells from the **action bar**
-- The pet receives `/petattack` together with your cast (when the mode allows it)
-- Default mode **harm**: pet is sent on damage/DoTs; Fear / Banish pull the pet back (**SoftCC Guard**)
+## Pet controls
 
-### Status notes (ticker)
+- **Recall key.** Assign a key in **General** or use `/pa recall SHIFT-F`. Recall sends **Passive + Follow**. PetAssist warns if the key overrides an existing binding. Clear it in General or with `/pa recall clear`. On macOS, `/pa recall META-R` binds Command+R.
+- **SoftCC Guard.** Enabled by default. Fear, Banish, Death Coil, Enslave Demon, Scare Beast, Freezing Trap, Wyvern Sting and Scatter Shot recall the pet. Howl of Terror and Frost Trap are opt-in under **Advanced**. After crowd control, an eligible action can send the pet in again.
+- **Preferred stance.** Restoration is enabled by default. Select **Defensive** or **Passive**, with **Assist** and **Aggressive** also available in Forever. On Forever build 1.60.1.70862, the fallback `/petdefensive` command can fail to switch stance when the client lacks the Defensive Assist command.
+- **Keep pet target.** Experimental and off by default. With a living pet target, PetAssist skips a new attack order. Stance behavior, manual pet commands and SoftCC recall still apply.
+- **Action notes.** PetAssist can show a brief attack or recall message above the pet frame. Toggle it in **Advanced** or with `/pa ticker on|off`. Notes report commands sent. The spell may still fail or be out of range.
 
-PetAssist can show a one-line note above the pet frame for ~2.5 seconds when it acts:
+### Attack modes
 
-- **Pet sent to attack** — the addon dispatched `/petattack` together with your cast.
-- **Pet recalled** — SoftCC Guard fired (Fear, Banish, traps…), or your Recall key was pressed.
+| Mode | When PetAssist sends the pet |
+|---|---|
+| **harm** (default) | Known harmful spells, including damage spells, DoTs and curses |
+| **all** | Spells and items, subject to SoftCC Guard and rules |
+| **custom** | Eligible actions except names added to custom exclusions |
 
-The notes only reflect dispatch decisions; they do not change pet command behavior and do not touch protected actions. Toggle in **Advanced** settings or `/pa ticker on|off`.
-
-### Onboarding
-
-On first login for a Hunter or Warlock, PetAssist prints three short setup lines: what it does, how to assign the Recall key, and about the ticker. `/pa welcome` shows them again; `/pa welcome reset` re-enables the once-per-character prompt.
-
-### SoftCC Guard
-
-On Fear, Banish, Death Coil, Enslave Demon, Scare Beast, Freezing Trap, Wyvern Sting, Scatter Shot the addon runs:
-
-```
-/petpassive
-/petfollow
-/cast …
-```
-
-So the pet stops hitting and does not break your CC. The next damage spell sends it in again via PetAssist.
-
-Toggle: options checkbox or `/pa softcc on|off` (default **on**).
-
-**Note:** Howl of Terror and Frost Trap are opt-in (options checkboxes or `/pa howl on` / `/pa frost on`; not default SoftCC). Seduction was removed from SoftCC (pet's own spell).
-
-### Stance Restoration
-
-When enabled (default **on**), PetAssist applies the preferred stance before sending the pet to attack. For example, with Defensive selected in Classic Era:
-
-```
-/petdefensive [pet,@target,harm,nodead]
-/petattack [pet,@target,harm,nodead]
-/cast …
-```
-
-Choose Defensive (default) or Passive in options, or use `/pa stance defensive|passive`. On Forever, **Assist** (`/pa stance assist`) and **Aggressive** (`/pa stance aggressive`) are also available. PetAssist uses the client's Defensive Assist command when available, otherwise it uses `/petdefensive`. That legacy command can fail to change the stance on Forever build 1.60.1.70862. The setting applies to eligible actions on the character's action bar while targeting a living enemy.
-
-Toggle: options checkbox or `/pa stance on|off`.
-
-### Commands
-
-| Command | Effect |
-|--------|--------|
-| `/petassist` or `/pa` | help |
-| `/pa on` / `off` | enable / disable |
-| `/pa refresh` | rebuild binds (out of combat) |
-| `/pa config` | Esc → Options → AddOns → PetAssist |
-| `/pa softcc on\|off` | SoftCC Guard (recall pet on Fear/Banish) |
-| `/pa stance on\|off\|defensive\|passive\|assist\|aggressive` | Enable/disable preferred stance, or select it (assist/aggressive: Forever) |
-| `/pa keeptarget on\|off` | Avoid sending attack orders while the pet has a living target |
-| `/pa howl on\|off` / `/pa frost on\|off` | Include Howl of Terror / Frost Trap in SoftCC |
-| `/pa macros auto\|attack\|recall\|ignore` | Default behavior for macros |
-| `/pa rule attack\|recall\|ignore\|clear Name` | Set/remove an explicit spell or macro rule |
-| `/pa rules` | List saved rules |
-| `/pa mode all\|harm\|custom` | when to send the pet |
-| `/pa block SpellName` | add to custom blacklist |
-| `/pa unblock SpellName` | remove from custom blacklist |
-| `/pa recall SHIFT-F` | bind Recall (`/petpassive` + `/petfollow`) |
-| `/pa recall clear` | clear Recall bind |
-| `/pa ticker on\|off` | brief action notes above the pet frame (default on) |
-| `/pa welcome [reset]` | show the onboarding message; reset re-enables the first-login prompt |
-| `/pa test [ButtonName]` | Inspect an action button (default: ActionButton1): slot, spell ID, chosen/prepared policy and reason |
-| `/pa status` | on/off + mode + stance restore |
-
-### Modes
-
-- **harm** (default) — pet on damage/DoTs/curses; **not** on Fear, Banish, stones, buffs, Life Tap
-- **all** — spells and items, subject to SoftCC and explicit rules
-- **custom** — everything except names you `/pa block`
+PetAssist acts when you press an action-bar button, then forwards the original slot action. Attack commands use your current living enemy target. Spellbook casts are outside this action-bar integration.
 
 ### Spell and macro rules
 
-Open **Esc → Options → AddOns → PetAssist** to manage the addon without chat commands. The settings are grouped into **General** (pet target, attack mode, Recall key and stance), **Advanced** (crowd-control protection and macro behavior), **Rules** (spell/macro overrides and custom exclusions), and **Diagnostics** (status, action-bar refresh, button checks and reports). Pages scroll on smaller settings windows. Selected choices are highlighted, and you can click anywhere on a choice to select it. Changes apply automatically, or after combat ends. Chat commands remain available as shortcuts.
+Enter a localized spell name or exact macro name under **Rules**, choose a policy and save. Select a saved rule to edit it or choose default behavior to remove it. A spell and macro with the same name share the rule. For non-Latin names, use the spelling shown by the client.
 
-In the Rules tab, enter a localized spell name or exact macro name, select a behavior and save. Click a saved rule to edit it, or choose default behavior to remove it. Custom exclusions only apply in custom mode.
+In Forever, use **Choose macro** to select an account or character macro, or drag its icon from the macro window or action bar into the name field. Return an action-bar icon to its slot after selection. Rules follow the macro name across slots. To send the pet from a `/castsequence`, select that macro and save **Send pet to attack**.
 
-In WoW Forever 1.10, click **Choose macro** to select an account or character macro, or drag its icon from the macro window or action bar onto the name field. If you picked it up from the action bar, return the icon to the bar. The saved rule follows the macro name across action-bar slots. For a `/castsequence` macro that should send your pet, select **Send pet to attack** and click **Save rule**.
+The **auto** macro policy recognizes a single unconditional `/cast`, with optional rank and `#showtooltip`. Conditional macros, `/castsequence`, `/use` and macros with additional commands are ignored by default. Choose an explicit macro rule or set a default macro policy in **Advanced**. A macro with its own `/pet...` command controls the pet itself. PetAssist's automatic attack uses `@target` even if the macro casts at `@mouseover`. The original macro body and spell rank are preserved.
 
-You can also use chat commands:
+## Commands
 
-```text
-/pa rule recall Fear macro
-/pa rule ignore Life Tap
-/pa rule attack Corruption
-/pa rule clear Corruption
-/pa rules
-```
+| Command | Purpose |
+|---|---|
+| `/pa` or `/petassist` | Show help |
+| `/pa config` | Open settings |
+| `/pa on` / `/pa off` | Enable or disable PetAssist |
+| `/pa mode all\|harm\|custom` | Change attack mode |
+| `/pa softcc on\|off` | Toggle SoftCC Guard |
+| `/pa howl on\|off` / `/pa frost on\|off` | Include Howl of Terror or Frost Trap in SoftCC |
+| `/pa stance on\|off\|defensive\|passive\|assist\|aggressive` | Toggle stance restoration or select a stance |
+| `/pa keeptarget on\|off` | Keep the pet's current living target |
+| `/pa recall SHIFT-F` / `/pa recall clear` | Assign or clear Recall |
+| `/pa macros auto\|attack\|recall\|ignore` | Set the default macro policy |
+| `/pa rule attack\|recall\|ignore\|clear Name` / `/pa rules` | Manage or list spell and macro rules |
+| `/pa block Name` / `/pa unblock Name` | Add or remove a custom exclusion |
+| `/pa ticker on\|off` | Toggle action notes |
+| `/pa welcome [reset]` | Show setup tips or restore the first-login prompt |
+| `/pa status` / `/pa refresh` | Show status or rebuild action-bar bindings |
+| `/pa test [ButtonName]` | Inspect a button, defaulting to `ActionButton1` |
+| `/pa debug on\|off\|clear` / `/pa report [ButtonName]` | Manage diagnostic recording or open a report |
 
-Rules apply in every mode and take precedence over built-in SoftCC and utility lists. `clear` restores automatic behavior. A spell and macro with the same name share the rule. Name case matching uses Lua's lowercase conversion; for non-Latin names use the spelling shown by the client.
+## Troubleshooting
 
-### Macro behavior
+1. Check that PetAssist is enabled, you have a living pet, and your target is a living enemy. Press the ability from the character's action bar.
+2. In **Diagnostics**, choose **Last button** after pressing the affected action, or run `/pa test ActionButton1` with the relevant button name. Inspection reads the current page of the selected button.
+3. For a report, enable recording, reproduce the issue, then open the report from **Diagnostics** or with `/pa report ActionButton2`. Copy it into a [GitHub issue](https://github.com/nightdread/PetAssist/issues) with the ability, mouse or key input, and whether you were in combat. Turn recording off when finished.
+4. If the client shows a Lua error, enable `/console scriptErrors 1` and include the error separately.
 
-Default **auto** recognizes one unconditional `/cast SpellName` (optional rank and `#showtooltip` lines). Fear recalls the pet; damage spells assist; utility spells do not assist in harm mode. Unknown spells are ignored.
-
-Conditional macros (`[mod:shift]`, `[@mouseover]`, `;`), `/castsequence`, `/use`, and macros with additional commands are left alone. Add an explicit macro rule to opt in. The default macro policy is separate from `all|harm|custom`; `all` does not force ambiguous macros to assist.
-
-`/pa macros attack|recall|ignore` applies that default policy to macros without their own rule. A macro containing an explicit `/pet...` command always owns pet behavior: PetAssist leaves it alone, even when an attack/recall rule is set. Native macro execution and spell ranks are preserved. PetAssist's automatic target remains `@target`; it does not infer a conditional macro's selected target.
-
-### Keep the pet's target (experimental)
-
-Enable **General → Keep the pet on its current target (experimental)** or `/pa keeptarget on` to avoid issuing a new PetAssist attack order when the pet already has a living target. The option is off by default. When the pet has no target, or its target is dead, the next eligible action can send it to your current target. To switch targets intentionally, use the game's pet attack button or your own pet macro. SoftCC recall still takes priority. Changes made in combat apply after combat.
-
-This limits only PetAssist's attack commands; pet stances, other addons, and manual commands may still affect the pet's target. If stance restoration is enabled, it still sets the selected stance for an eligible player target. The conditional macro needs validation in the real target client, especially when the pet's target dies or changes.
-
-PetAssist sends commands on the input action; it cannot guarantee the spell was successfully cast. An invalid or out-of-range cast can therefore still trigger an attack order.
-
-### Why didn't my pet attack?
-
-- Check that PetAssist is enabled, you have a living pet, and your current target is a living enemy. PetAssist commands target `@target`, including when a macro casts at `@mouseover`.
-- Crowd-control abilities may recall the pet instead. Afterward, an allowed attack action can send it in again, so be careful not to break your own crowd control.
-- Complex macros are ignored by default. In **Rules**, add the exact macro name and choose attack, recall, or ignore. A macro with its own `/pet...` command still controls the pet itself.
-- Settings changed in combat apply after combat. For an action-bar button, `/pa test ActionButton1` shows the selected policy and reason; replace the button name as needed. `/pa refresh` rebuilds bindings outside combat.
-- Spellbook casts are not hooked. Use an action-bar button, and check the compatibility notes below for your client and bar addon.
-
-## Reporting problems
-
-1. Open **Diagnostics** in PetAssist settings and enable diagnostic recording (or use `/pa debug on`).
-2. Reproduce the problem with the addon enabled; note the ability and whether you used the mouse or a key.
-3. Press the affected action-bar button, then choose **Diagnostics → Last button** to inspect it and select it for the report. You can instead enter its name or use `/pa report ActionButton2`. Open the report and copy its selected text into a GitHub issue with your reproduction steps.
-4. Turn off recording in **Diagnostics** when finished. The clear-log button erases the recorded events; `/pa debug off` and `/pa debug clear` are also available.
-
-Reports include addon/client versions, locale, class, settings, detected bar addons, occupied action slots and the most recent 100 recorded events. Recording is off by default; its state and bounded journal survive `/reload`. Nothing is sent automatically. Character names, chat, macro bodies/names and custom rule names are omitted.
-
-The last-button shortcut remembers the last connected action-bar button in the current session, even when recording is off. It does not remember the action itself: inspection uses the button's current page. After `/reload`, press a button again. Spellbook casts and buttons PetAssist has not connected cannot be selected this way; manual entry remains available.
-
-Clicks are dispatch attempts; player spell start/success/failure events are recorded separately. Game error IDs and blocked/forbidden addon actions are included while recording. Lua error text is not intercepted: enable `/console scriptErrors 1` and attach the game's Lua error separately if one appears. Reports and debug toggles are available in combat without modifying protected action attributes.
-
-## Recall
-
-Bind a key (options UI or `/pa recall KEY`) to pull the pet back: Passive + Follow. Useful before CC or when the pet over-aggros. PetAssist reports the underlying binding it will override. Clearing Recall restores that binding after refresh (after combat if necessary).
-
-On macOS the Command key is recorded as `META`: choose Command+R in the key capture, or run `/pa recall META-R`.
+Recording is off by default. The log keeps up to 100 events across `/reload`. Reports include build, settings, action slots, cast outcomes and recorded blocked actions. They omit character names, chat, macro bodies and names, and custom rule names. Reports are shared manually.
 
 ## Compatibility
 
-- Default Blizzard bars (keybinds + mouse)
-- **Dominos**, **Bartender4**, **ElvUI** action buttons (secure OnClick; action-slot buttons)
-- Spell/macro edits refresh automatically out of combat; `/pa refresh` can also rebuild rules
-- Assisted actions use a separate secure action-slot delegate; they do not click back into the active macro button. Native slot execution is modeled in tests; real-client macro chaining and third-party bar handlers still require validation.
-- Changing pages in combat reads the current secure action slot from the button; slot policies are prepared out of combat
-- Option changes during combat take effect after combat
-- Spellbook UI casts are not hooked — use the action bar
+| Client | TOC | Interface |
+|---|---|---|
+| WoW Forever | `PetAssist_Camelot.toc` | `16001` |
+| Classic Era | `PetAssist.toc` | `11509` |
 
-## Notes
+PetAssist supports Blizzard action bars and action-slot buttons from Dominos, Bartender4 and ElvUI. Third-party bar behavior can vary by client build. If secure action-bar handling is unavailable on Forever, PetAssist reports it in chat and Recall remains available. The Forever settings window is in alpha testing.
 
-- **Hunter and Warlock only:** The addon only activates for these two pet classes; shows a quiet message on other classes
-- `/petattack` uses `[pet,@target,harm,nodead]` — no pet / friendly / dead target → no-op
-- Casting Fear etc. in **harm** mode does not send the pet
-- **Rank-correct casts:** Downranked spells on your bar cast the exact rank placed, not max rank
+The new window text is available in English and Russian, with English fallback for other locales. Existing translations also cover German, French, Spanish, Brazilian Portuguese, Italian, Korean, Simplified Chinese and Traditional Chinese.
 
-## Localization
+## Development and publishing
 
-Existing strings support all Classic Era client languages. Newer additions (1.6 controls and diagnostics, 1.9.4 status ticker and onboarding) are translated into English and Russian; other locales fall back to English for those strings:
-- English (enUS)
-- German (deDE)
-- French (frFR)
-- Spanish - Spain (esES)
-- Spanish - Mexico (esMX)
-- Portuguese - Brazil (ptBR)
-- Italian (itIT)
-- Russian (ruRU)
-- Korean (koKR) *
-- Simplified Chinese (zhCN) *
-- Traditional Chinese (zhTW) *
+Run `python3 -m pip install lupa==2.8` and `python3 tests/run.py`. The Lua 5.1 suite covers action dispatch, macro forwarding, settings and client load paths. Use `python3 tests/run.py --archive /path/to/PetAssist.zip` to verify a package, or `--addon-source /path/to/PetAssist.lua` to inspect an installed Lua file. See the [in-game checklist](tests/IN_GAME.md) for real-client checks.
 
-\* Asian locale translations are drafts; game terminology verification by native speakers welcome.
-
-## Support
-
-| Client | TOC | Interface | Status |
-|--------|-----|-----------|--------|
-| Classic Era | `PetAssist.toc` | `11509` | Supported (see changelog confirmations) |
-| Forever | `PetAssist_Camelot.toc` | `16001` | Experimental until in-game smoke passes |
-
-Warlock / Hunter pets. Forever shares Mainline-family APIs; if secure OnClick snippets fail on a build, bar SoftCC/assist wrapping disables and a chat message explains it — the Recall key still works.
-
-## Releasing (CurseForge)
-
-The release workflow builds, validates, and uploads the `-forever.zip` package when you push a version tag:
-
-```bash
-git tag v1.9.2
-git push origin v1.9.2
-```
-
-Requires GitHub secret `CF_API_KEY` and `## X-Curse-Project-ID` in the `.toc`. The workflow publishes the section of `CHANGELOG.md` that matches the version tag. To publish Classic Era on request, run the workflow manually from a version tag and select `classic`.
-
-
-## Development checks
-
-```bash
-python3 -m pip install lupa==2.8
-python3 tests/run.py
-```
-
-The suite loads the full addon in Lua 5.1 with mocked WoW APIs, checks action dispatch, macro preservation, pet policies, paging, settings, key phases, and class/locale initialization. Restricted snippets receive only allowed frame methods. It does **not** emulate Blizzard taint propagation or validate `/click` macro execution in a real client. Run the [in-game checklist](tests/IN_GAME.md) before releasing.
-
-Validate the installed file or packaged archive before delivering a build (with Lupa installed):
-
-```sh
-python tests/run.py --addon-source /path/to/Interface/AddOns/PetAssist/PetAssist.lua
-python tests/run.py --archive /path/to/PetAssist.zip
-```
+Pushing a version tag starts the [release workflow](.github/workflows/release.yml). It builds and validates the Forever ZIP, extracts the matching section of [CHANGELOG.md](CHANGELOG.md), and uploads to CurseForge using `CF_API_KEY`. For a Classic Era publication, run the workflow from the version tag and select `classic`.
